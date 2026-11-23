@@ -31,10 +31,13 @@
 #include <spdlog/pattern_formatter.h>
 #include <spdlog/cfg/env.h>
 
+#include <algorithm>
 #include <filesystem>
 #include <iostream>
 #include <fstream>
 #include <map>
+#include <optional>
+#include <vector>
 #include <chrono>
 #include <unistd.h>
 using namespace std::chrono_literals;
@@ -56,6 +59,7 @@ using namespace std::chrono_literals;
 #include "Timer.hh"
 #include "ICoreTestHooks.hh"
 #include "Core.hh"
+#include "Break.hh"
 #include "stats/IStatistics.hh"
 #include "IStatisticsStore.hh"
 
@@ -2004,6 +2008,85 @@ TEST_F(IntegrationTest, test_user_ignores_first_prelude)
   tick(true, 1);
 
   verify();
+}
+
+namespace
+{
+  //! The D-Bus BreakStateChanged contract: the GetBreakState vocabulary, with
+  //! Delayed not reported at all.
+  std::optional<std::string> expected_break_state(BreakStage stage)
+  {
+    switch (stage)
+      {
+      case BreakStage::None:
+      case BreakStage::Snoozed:
+        return "none";
+      case BreakStage::Prelude:
+        return "prelude";
+      case BreakStage::Taking:
+        return "break";
+      case BreakStage::Delayed:
+        return std::nullopt;
+      }
+    return std::nullopt;
+  }
+
+  struct BreakStateRecorder
+  {
+    explicit BreakStateRecorder(Break *b)
+      : stage_connection(b->signal_break_stage_changed().connect([this](BreakStage stage) { stages.push_back(stage); }))
+      , state_connection(b->signal_break_state_changed().connect([this](std::string state) { states.push_back(state); }))
+    {
+    }
+
+    std::vector<std::string> expected_states() const
+    {
+      std::vector<std::string> result;
+      for (BreakStage stage: stages)
+        {
+          if (auto state = expected_break_state(stage))
+            {
+              result.push_back(*state);
+            }
+        }
+      return result;
+    }
+
+    bool saw_stage(BreakStage stage) const
+    {
+      return std::ranges::find(stages, stage) != stages.end();
+    }
+
+    std::vector<BreakStage> stages;
+    std::vector<std::string> states;
+    boost::signals2::scoped_connection stage_connection;
+    boost::signals2::scoped_connection state_connection;
+  };
+} // namespace
+
+TEST_F(IntegrationTest, test_break_state_signal_reports_taken_break_as_break)
+{
+  init();
+  BreakStateRecorder recorder(Core::get_instance()->get_break(workrave::BREAK_ID_MICRO_BREAK));
+
+  tick(true, 301);
+  tick(false, 40);
+
+  ASSERT_TRUE(recorder.saw_stage(BreakStage::Taking));
+  EXPECT_EQ(recorder.states, recorder.expected_states());
+}
+
+TEST_F(IntegrationTest, test_break_state_signal_reports_snoozed_break_as_none)
+{
+  init();
+  BreakStateRecorder recorder(Core::get_instance()->get_break(workrave::BREAK_ID_MICRO_BREAK));
+
+  tick(true, 335);
+  monitor->notify();
+  tick(true, 1);
+
+  ASSERT_TRUE(recorder.saw_stage(BreakStage::Snoozed));
+  EXPECT_EQ(recorder.states, recorder.expected_states());
 }
 
 TEST_F(IntegrationTest, test_user_takes_break_immediately_after_start_of_first_prelude)

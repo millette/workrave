@@ -38,6 +38,8 @@ Break::Break(BreakId break_id,
   break_state_model = std::make_shared<BreakStateModel>(break_id, app, timer, activity_monitor, hooks);
   break_statistics = std::make_shared<BreakStatistics>(break_id, break_state_model, timer, statistics);
   break_configuration = std::make_shared<BreakConfig>(break_id, break_state_model, timer);
+  break_stage_connection =
+    break_state_model->signal_break_stage_changed().connect([this](BreakStage stage) { on_break_stage_changed(stage); });
 }
 
 boost::signals2::signal<void(BreakEvent)> &
@@ -50,6 +52,22 @@ boost::signals2::signal<void(BreakStage)> &
 Break::signal_break_stage_changed()
 {
   return break_state_model->signal_break_stage_changed();
+}
+
+boost::signals2::signal<void(std::string)> &
+Break::signal_break_state_changed()
+{
+  return break_state_changed_signal;
+}
+
+void
+Break::on_break_stage_changed(BreakStage stage)
+{
+  std::string state = get_stage_text(stage);
+  if (!state.empty())
+    {
+      break_state_changed_signal(state);
+    }
 }
 
 string

@@ -58,7 +58,6 @@ is rejected with `InvalidArgs`.
 | Operation mode | `normal`, `suspended`, `quiet` |
 | Usage mode | `normal`, `reading` |
 | Break event | `show_prelude`, `show_break`, `show_break_forced`, `break_start`, `break_idle`, `break_stop`, `break_ignored`, `break_postponed`, `break_skipped`, `break_taken` |
-| Break stage (signal) | `none`, `snoozed`, `prelude`, `taking`, `delayed` |
 | Config flags | `none`, `initial`, `immediate` |
 
 ### Durations
@@ -118,7 +117,7 @@ All times are in seconds.
 | `GetAutoReset` | | `x` result | Break duration: idle time after which the timer resets. |
 | `IsAutoResetEnabled` | | `b` result | `true` if auto reset is enabled. |
 | `IsMaxPreludesReached` | | `b` result | `true` if the break reached its maximum number of prelude reminders. |
-| `GetBreakState` | | `s` result | `none`, `prelude`, or `break`. See the note below. |
+| `GetBreakState` | | `s` result | The break state: `none`, `prelude`, or `break`. See [Break state](#break-state). |
 | `PostponeBreak` | | | Postpone the break. |
 | `SkipBreak` | | | Skip the break. |
 
@@ -127,12 +126,21 @@ All times are in seconds.
 | Signal | Arguments | Emitted when |
 | --- | --- | --- |
 | `BreakEvent` | `s` value | Something happens to the break; `value` is a break event. |
-| `BreakStateChanged` | `s` value | The break stage changes; `value` is a break stage. |
+| `BreakStateChanged` | `s` value | The break state changes; `value` is the new break state, as returned by `GetBreakState`. |
 
-> **Note:** `GetBreakState` and `BreakStateChanged` use different values.
-> `GetBreakState` returns `none` (also while snoozed), `prelude`, or `break`
-> (and an empty string while delayed). `BreakStateChanged` sends the raw
-> stage: `none`, `snoozed`, `prelude`, `taking`, or `delayed`.
+### Break state
+
+`GetBreakState` and `BreakStateChanged` share one vocabulary:
+
+| Value | Meaning |
+| --- | --- |
+| `none` | No prelude or break window is shown. This includes a break that was ignored and will remind the user again later. |
+| `prelude` | The prelude (the "time for a break" reminder) is shown. |
+| `break` | The break window is shown. |
+
+Workrave sometimes holds a due break back for a moment before showing it.
+`BreakStateChanged` is not sent for that, and `GetBreakState` returns an empty
+string while it lasts.
 
 ## `org.workrave.ConfigInterface`
 

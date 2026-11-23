@@ -72,7 +72,7 @@ private:
 
   void emit_BreakEvent(workrave::BreakEvent value);
 
-  void emit_BreakStateChanged(BreakStage value);
+  void emit_BreakStateChanged(std::string value);
 
 
 

@@ -90,7 +90,9 @@ public:
   void daily_reset();
   [[nodiscard]] bool is_microbreak_used_for_activity() const;
 
+  // Emits the same values as get_break_stage(): "none", "prelude" or "break".
   // @rpc.signal(name="BreakStateChanged")
+  virtual boost::signals2::signal<void(std::string)> &signal_break_state_changed();
   virtual boost::signals2::signal<void(BreakStage)> &signal_break_stage_changed();
 
   // @rpc(name="GetTimerRemaining")
@@ -103,11 +105,16 @@ public:
   static std::string get_stage_text(BreakStage stage);
 
 private:
+  void on_break_stage_changed(BreakStage stage);
+
+private:
   workrave::BreakId break_id;
   Timer::Ptr timer;
   BreakStateModel::Ptr break_state_model;
   BreakStatistics::Ptr break_statistics;
   BreakConfig::Ptr break_configuration;
+  boost::signals2::signal<void(std::string)> break_state_changed_signal;
+  boost::signals2::scoped_connection break_stage_connection;
 };
 
 #endif // BREAK_HH

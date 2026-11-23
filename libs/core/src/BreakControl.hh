@@ -111,6 +111,7 @@ public:
   void stop_prelude();
 
   std::string get_current_stage();
+  static std::string get_stage_text(BreakStage stage);
 
   boost::signals2::signal<void(workrave::BreakEvent)> &signal_break_event();
   boost::signals2::signal<void(BreakStage)> &signal_break_stage_changed();
@@ -125,7 +126,6 @@ private:
   void update_break_window();
   void goto_stage(BreakStage stage);
   void suspend_break();
-  std::string get_stage_text(BreakStage stage);
   void emit_break_event(workrave::BreakEvent event);
 
 private:

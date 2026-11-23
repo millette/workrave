@@ -97,6 +97,8 @@ Break::init(BreakId id, workrave::config::IConfigurator::Ptr config, IApp *app)
                                          [this]() { Diagnostics::instance().report(break_name + ".break.enabled", enabled); });
   timer = new Timer(break_name);
   break_control = new BreakControl(break_id, break_name, app, timer);
+  break_stage_connection =
+    break_control->signal_break_stage_changed().connect([this](BreakStage stage) { on_break_stage_changed(stage); });
 
   init_defaults();
   init_timer();
@@ -108,6 +110,7 @@ Break::~Break()
 {
   TRACE_ENTRY();
   Diagnostics::instance().unregister_topic(break_name + ".break.enabled");
+  break_stage_connection.disconnect();
   delete break_control;
   delete timer;
 }
@@ -504,6 +507,22 @@ boost::signals2::signal<void(BreakStage)> &
 Break::signal_break_stage_changed()
 {
   return break_control->signal_break_stage_changed();
+}
+
+boost::signals2::signal<void(std::string)> &
+Break::signal_break_state_changed()
+{
+  return break_state_changed_signal;
+}
+
+void
+Break::on_break_stage_changed(BreakStage stage)
+{
+  std::string state = BreakControl::get_stage_text(stage);
+  if (!state.empty())
+    {
+      break_state_changed_signal(state);
+    }
 }
 
 void

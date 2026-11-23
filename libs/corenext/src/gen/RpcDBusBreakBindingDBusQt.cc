@@ -135,91 +135,6 @@ struct QtCodec<workrave::BreakEvent>
   return arg;
 }
 
-namespace workrave::rpc::dbus
-{
-template<>
-struct QtCodec<BreakStage>
-{
-  static BreakStage decode(const QVariant &variant)
-  {
-    const std::string value = QtCodec<std::string>::decode(variant);
-
-    if (value == "none") return BreakStage::None;
-
-    if (value == "snoozed") return BreakStage::Snoozed;
-
-    if (value == "prelude") return BreakStage::Prelude;
-
-    if (value == "taking") return BreakStage::Taking;
-
-    if (value == "delayed") return BreakStage::Delayed;
-
-    throw Error(std::string(error_names::invalid_args), "Unknown DBus enum value: " + value);
-  }
-  static void append(QDBusArgument &arg, const BreakStage &value)
-  {
-    std::string str;
-    switch (value)
-      {
-
-      case BreakStage::None: str = "none"; break;
-
-      case BreakStage::Snoozed: str = "snoozed"; break;
-
-      case BreakStage::Prelude: str = "prelude"; break;
-
-      case BreakStage::Taking: str = "taking"; break;
-
-      case BreakStage::Delayed: str = "delayed"; break;
-
-      default:
-        throw Error(std::string(error_names::invalid_args), "Type error in enum");
-      }
-    arg << QString::fromStdString(str);
-  }
-  static QVariant encode(const BreakStage &value)
-  {
-    std::string str;
-    switch (value)
-      {
-
-      case BreakStage::None: str = "none"; break;
-
-      case BreakStage::Snoozed: str = "snoozed"; break;
-
-      case BreakStage::Prelude: str = "prelude"; break;
-
-      case BreakStage::Taking: str = "taking"; break;
-
-      case BreakStage::Delayed: str = "delayed"; break;
-
-      default:
-        throw Error(std::string(error_names::invalid_args), "Type error in enum");
-      }
-    return QVariant::fromValue(QString::fromStdString(str));
-  }
-};
-} // namespace workrave::rpc::dbus
-
-// ADL requires these at global scope (or a namespace associated with one of
-// the parameter types) to be found from Qt's own template code — nesting
-// them inside workrave::rpc::dbus, where they'd only be found via BreakStage's
-// own namespace (which may not be workrave::rpc::dbus at all), silently breaks
-// qDBusRegisterMetaType<BreakStage>() and any use as a sequence/map element.
-[[maybe_unused]] static QDBusArgument &operator<<(QDBusArgument &arg, const BreakStage &data)
-{
-  workrave::rpc::dbus::QtCodec<BreakStage>::append(arg, data);
-  return arg;
-}
-
-[[maybe_unused]] static const QDBusArgument &operator>>(const QDBusArgument &arg, BreakStage &data)
-{
-  QString value;
-  arg >> value;
-  data = workrave::rpc::dbus::QtCodec<BreakStage>::decode(QVariant::fromValue(value));
-  return arg;
-}
-
 
 namespace workrave::core::rpc
 {
@@ -237,15 +152,13 @@ org_workrave_BreakInterface::org_workrave_BreakInterface(::workrave::rpc::dbus::
 
   qDBusRegisterMetaType<workrave::BreakEvent>();
 
-  qDBusRegisterMetaType<BreakStage>();
-
   signal_connections_.emplace_back(implementation_.signal_break_event().connect(
     [this](workrave::BreakEvent value) {
       emit_BreakEvent(value);
     }));
 
-  signal_connections_.emplace_back(implementation_.signal_break_stage_changed().connect(
-    [this](BreakStage value) {
+  signal_connections_.emplace_back(implementation_.signal_break_state_changed().connect(
+    [this](std::string value) {
       emit_BreakStateChanged(value);
     }));
 
@@ -1184,11 +1097,11 @@ org_workrave_BreakInterface::emit_BreakEvent(workrave::BreakEvent value)
   server_.emit_signal(path_, "org.workrave.BreakInterface", "BreakEvent", arguments);
 }
 void
-org_workrave_BreakInterface::emit_BreakStateChanged(BreakStage value)
+org_workrave_BreakInterface::emit_BreakStateChanged(std::string value)
 {
   QVariantList arguments;
 
-  arguments << ::workrave::rpc::dbus::QtCodec<BreakStage>::encode(value);
+  arguments << ::workrave::rpc::dbus::QtCodec<std::string>::encode(value);
 
   server_.emit_signal(path_, "org.workrave.BreakInterface", "BreakStateChanged", arguments);
 }

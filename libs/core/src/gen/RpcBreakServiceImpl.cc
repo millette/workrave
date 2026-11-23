@@ -515,12 +515,12 @@ BreakService::BreakService(::rpc::InstanceRegistry<workrave::BreakId, Break> &re
   auto &impl_ = registry_.resolve(static_cast<workrave::BreakId>(request->id()));
 
   ::rpc::EventQueue<::workrave::breaks::BreakStateChangedEvent> queue;
-  auto connection = impl_.signal_break_stage_changed().connect(
-    [&queue](BreakStage value)
+  auto connection = impl_.signal_break_state_changed().connect(
+    [&queue](std::string value)
     {
       ::workrave::breaks::BreakStateChangedEvent event;
 
-      event.set_value(static_cast<::workrave::breaks::BreakStage>(value));
+      event.set_value(value);
 
       queue.push(event);
     });

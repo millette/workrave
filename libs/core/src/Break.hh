@@ -68,6 +68,12 @@ private:
   //!
   UsageMode usage_mode{UsageMode::Normal};
 
+  //! Break state, in the vocabulary of GetBreakState.
+  boost::signals2::signal<void(std::string)> break_state_changed_signal;
+
+  //! Forwards break stage changes to break_state_changed_signal.
+  boost::signals2::scoped_connection break_stage_connection;
+
 public:
   Break();
   ~Break() override;
@@ -80,7 +86,9 @@ public:
   std::string expand(const std::string &str);
   // @rpc.signal(name="BreakEvent")
   boost::signals2::signal<void(workrave::BreakEvent)> &signal_break_event() override;
+  // Emits the same values as get_break_stage(): "none", "prelude" or "break".
   // @rpc.signal(name="BreakStateChanged")
+  boost::signals2::signal<void(std::string)> &signal_break_state_changed();
   boost::signals2::signal<void(BreakStage)> &signal_break_stage_changed();
   // @rpc(name="GetName")
   std::string get_name() const override;
@@ -145,6 +153,7 @@ private:
 
   void init_break_control();
   void load_break_control_config();
+  void on_break_stage_changed(BreakStage stage);
 
   bool starts_with(const std::string &key, std::string prefix, std::string &timer_name);
 };
