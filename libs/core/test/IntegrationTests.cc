@@ -60,6 +60,10 @@ using namespace std::chrono_literals;
 #include "ICoreTestHooks.hh"
 #include "Core.hh"
 #include "Break.hh"
+#if defined(HAVE_CORE_DBUS) && defined(WORKRAVE_RPC_DBUS_GIO)
+#  include <gio/gio.h>
+#  include "LegacyRpcDBusServer.hh"
+#endif
 #include "stats/IStatistics.hh"
 #include "IStatisticsStore.hh"
 
@@ -2088,6 +2092,128 @@ TEST_F(IntegrationTest, test_break_state_signal_reports_snoozed_break_as_none)
   ASSERT_TRUE(recorder.saw_stage(BreakStage::Snoozed));
   EXPECT_EQ(recorder.states, recorder.expected_states());
 }
+
+#if defined(HAVE_CORE_DBUS) && defined(WORKRAVE_RPC_DBUS_GIO)
+namespace
+{
+  //! A private session bus for the lifetime of the object.
+  class PrivateSessionBus
+  {
+  public:
+    PrivateSessionBus()
+      : bus(g_test_dbus_new(G_TEST_DBUS_NONE))
+    {
+      g_test_dbus_up(bus);
+    }
+    ~PrivateSessionBus()
+    {
+      g_test_dbus_down(bus);
+      g_object_unref(bus);
+    }
+    PrivateSessionBus(const PrivateSessionBus &) = delete;
+    PrivateSessionBus &operator=(const PrivateSessionBus &) = delete;
+
+  private:
+    GTestDBus *bus;
+  };
+
+  //! Records the string argument of every BreakInterface signal sent for one break.
+  class BreakSignalListener
+  {
+  public:
+    explicit BreakSignalListener(const std::string &object_path)
+      : connection(g_bus_get_sync(G_BUS_TYPE_SESSION, nullptr, nullptr))
+    {
+      subscription = g_dbus_connection_signal_subscribe(connection,
+                                                        nullptr,
+                                                        "org.workrave.BreakInterface",
+                                                        nullptr,
+                                                        object_path.c_str(),
+                                                        nullptr,
+                                                        G_DBUS_SIGNAL_FLAGS_NONE,
+                                                        &BreakSignalListener::on_signal,
+                                                        this,
+                                                        nullptr);
+    }
+    ~BreakSignalListener()
+    {
+      g_dbus_connection_signal_unsubscribe(connection, subscription);
+      g_object_unref(connection);
+    }
+    BreakSignalListener(const BreakSignalListener &) = delete;
+    BreakSignalListener &operator=(const BreakSignalListener &) = delete;
+
+    //! The values received so far for a signal, after delivering everything already sent.
+    std::vector<std::string> values(const std::string &signal_name)
+    {
+      // The server shares this connection, so a round trip to the bus returns
+      // only after every signal sent before it has been routed back to us.
+      GVariant *reply = g_dbus_connection_call_sync(connection,
+                                                    "org.freedesktop.DBus",
+                                                    "/org/freedesktop/DBus",
+                                                    "org.freedesktop.DBus",
+                                                    "GetId",
+                                                    nullptr,
+                                                    nullptr,
+                                                    G_DBUS_CALL_FLAGS_NONE,
+                                                    -1,
+                                                    nullptr,
+                                                    nullptr);
+      if (reply != nullptr)
+        {
+          g_variant_unref(reply);
+        }
+      while (g_main_context_iteration(nullptr, FALSE))
+        {
+        }
+      return received[signal_name];
+    }
+
+  private:
+    static void on_signal(GDBusConnection *,
+                          const gchar *,
+                          const gchar *,
+                          const gchar *,
+                          const gchar *signal_name,
+                          GVariant *parameters,
+                          gpointer user_data)
+    {
+      auto *self = static_cast<BreakSignalListener *>(user_data);
+      const gchar *value = nullptr;
+      g_variant_get(parameters, "(&s)", &value);
+      self->received[signal_name].emplace_back(value);
+    }
+
+    GDBusConnection *connection;
+    guint subscription{0};
+    std::map<std::string, std::vector<std::string>> received;
+  };
+} // namespace
+
+TEST_F(IntegrationTest, test_dbus_break_signals_report_state_and_stage)
+{
+  gchar *daemon = g_find_program_in_path("dbus-daemon");
+  if (daemon == nullptr)
+    {
+      GTEST_SKIP() << "dbus-daemon is not installed";
+    }
+  g_free(daemon);
+
+  PrivateSessionBus bus;
+  init();
+  {
+    auto server_config = create_configurator();
+    LegacyRpcDBusServer server(*Core::get_instance(), *server_config);
+    BreakSignalListener listener("/org/workrave/Workrave/Break/micro_pause");
+
+    tick(true, 301);
+    tick(false, 40);
+
+    EXPECT_EQ(listener.values("BreakStateChanged"), (std::vector<std::string>{"prelude", "break", "none"}));
+    EXPECT_EQ(listener.values("BreakStageChanged"), (std::vector<std::string>{"prelude", "taking", "none"}));
+  }
+}
+#endif
 
 TEST_F(IntegrationTest, test_user_takes_break_immediately_after_start_of_first_prelude)
 {

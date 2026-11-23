@@ -539,5 +539,37 @@ BreakService::BreakService(::rpc::InstanceRegistry<workrave::BreakId, Break> &re
 }
 
 
+::grpc::Status BreakService::BreakStageChanged(::grpc::ServerContext *context,
+                                                            const ::workrave::breaks::BreakStageChangedRequest *request,
+                                                            ::grpc::ServerWriter<::workrave::breaks::BreakStageChangedEvent> *writer)
+{
+
+  auto &impl_ = registry_.resolve(static_cast<workrave::BreakId>(request->id()));
+
+  ::rpc::EventQueue<::workrave::breaks::BreakStageChangedEvent> queue;
+  auto connection = impl_.signal_break_stage_changed().connect(
+    [&queue](BreakStage value)
+    {
+      ::workrave::breaks::BreakStageChangedEvent event;
+
+      event.set_value(static_cast<::workrave::breaks::BreakStage>(value));
+
+      queue.push(event);
+    });
+
+  ::workrave::breaks::BreakStageChangedEvent event;
+  while (queue.wait_and_pop(event, context))
+    {
+      if (!writer->Write(event))
+        {
+          break;
+        }
+    }
+
+  connection.disconnect();
+  return ::grpc::Status::OK;
+}
+
+
 
 } // namespace workrave::core::rpc

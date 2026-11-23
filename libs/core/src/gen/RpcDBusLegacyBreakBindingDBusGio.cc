@@ -90,6 +90,56 @@ struct GioCodec<workrave::BreakEvent>
 };
 } // namespace workrave::rpc::dbus
 
+namespace workrave::rpc::dbus
+{
+template<>
+struct GioSignature<BreakStage>
+{
+  static std::string value() { return "s"; }
+};
+
+template<>
+struct GioCodec<BreakStage>
+{
+  static BreakStage decode(GVariant *variant)
+  {
+    const std::string value = GioCodec<std::string>::decode(variant);
+
+    if (value == "none") return BreakStage::None;
+
+    if (value == "snoozed") return BreakStage::Snoozed;
+
+    if (value == "prelude") return BreakStage::Prelude;
+
+    if (value == "taking") return BreakStage::Taking;
+
+    if (value == "delayed") return BreakStage::Delayed;
+
+    throw Error(std::string(error_names::invalid_args), "Unknown DBus enum value: " + value);
+  }
+
+  static GVariant *encode(const BreakStage &value)
+  {
+    switch (value)
+      {
+
+      case BreakStage::None: return g_variant_new_string("none");
+
+      case BreakStage::Snoozed: return g_variant_new_string("snoozed");
+
+      case BreakStage::Prelude: return g_variant_new_string("prelude");
+
+      case BreakStage::Taking: return g_variant_new_string("taking");
+
+      case BreakStage::Delayed: return g_variant_new_string("delayed");
+
+      default:
+        throw Error(std::string(error_names::invalid_args), "Type error in enum");
+      }
+  }
+};
+} // namespace workrave::rpc::dbus
+
 
 namespace workrave::core::legacy_rpc
 {
@@ -112,6 +162,11 @@ org_workrave_BreakInterface::org_workrave_BreakInterface(::workrave::rpc::dbus::
   signal_connections_.emplace_back(implementation_.signal_break_state_changed().connect(
     [this](std::string value) {
       emit_BreakStateChanged(value);
+    }));
+
+  signal_connections_.emplace_back(implementation_.signal_break_stage_changed().connect(
+    [this](BreakStage value) {
+      emit_BreakStageChanged(value);
     }));
 
 }
@@ -234,6 +289,12 @@ org_workrave_BreakInterface::introspection() const noexcept
   "    </signal>\n"
 
   "    <signal name=\"BreakStateChanged\">\n"
+
+  "      <arg type=\"s\" name=\"value\" />\n"
+
+  "    </signal>\n"
+
+  "    <signal name=\"BreakStageChanged\">\n"
 
   "      <arg type=\"s\" name=\"value\" />\n"
 
@@ -790,6 +851,18 @@ org_workrave_BreakInterface::emit_BreakStateChanged(std::string value)
   values.push_back(::workrave::rpc::dbus::GioCodec<std::string>::encode(value));
 
   server_.emit_signal(path_, "org.workrave.BreakInterface", "BreakStateChanged",
+                      g_variant_new_tuple(values.empty() ? nullptr : values.data(), values.size()),
+                      fd_list.get());
+}
+void
+org_workrave_BreakInterface::emit_BreakStageChanged(BreakStage value)
+{
+  std::vector<GVariant *> values;
+  ::workrave::rpc::dbus::GioUnixFdList fd_list;
+
+  values.push_back(::workrave::rpc::dbus::GioCodec<BreakStage>::encode(value));
+
+  server_.emit_signal(path_, "org.workrave.BreakInterface", "BreakStageChanged",
                       g_variant_new_tuple(values.empty() ? nullptr : values.data(), values.size()),
                       fd_list.get());
 }

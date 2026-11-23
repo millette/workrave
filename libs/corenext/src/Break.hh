@@ -93,6 +93,8 @@ public:
   // Emits the same values as get_break_stage(): "none", "prelude" or "break".
   // @rpc.signal(name="BreakStateChanged")
   virtual boost::signals2::signal<void(std::string)> &signal_break_state_changed();
+  // Emits every internal stage: "none", "snoozed", "prelude", "taking" or "delayed".
+  // @rpc.signal(name="BreakStageChanged")
   virtual boost::signals2::signal<void(BreakStage)> &signal_break_stage_changed();
 
   // @rpc(name="GetTimerRemaining")

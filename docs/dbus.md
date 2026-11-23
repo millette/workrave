@@ -57,6 +57,7 @@ is rejected with `InvalidArgs`.
 | Break hint | `normal`, `userinitiated`, `naturalbreak` |
 | Operation mode | `normal`, `suspended`, `quiet` |
 | Usage mode | `normal`, `reading` |
+| Break stage | `none`, `snoozed`, `prelude`, `taking`, `delayed` |
 | Break event | `show_prelude`, `show_break`, `show_break_forced`, `break_start`, `break_idle`, `break_stop`, `break_ignored`, `break_postponed`, `break_skipped`, `break_taken` |
 | Config flags | `none`, `initial`, `immediate` |
 
@@ -127,6 +128,7 @@ All times are in seconds.
 | --- | --- | --- |
 | `BreakEvent` | `s` value | Something happens to the break; `value` is a break event. |
 | `BreakStateChanged` | `s` value | The break state changes; `value` is the new break state, as returned by `GetBreakState`. |
+| `BreakStageChanged` | `s` value | The internal break stage changes; `value` is a break stage. See [Break stage](#break-stage). |
 
 ### Break state
 
@@ -141,6 +143,24 @@ All times are in seconds.
 Workrave sometimes holds a due break back for a moment before showing it.
 `BreakStateChanged` is not sent for that, and `GetBreakState` returns an empty
 string while it lasts.
+
+### Break stage
+
+`BreakStageChanged` reports every change of Workrave's internal break state
+machine, including the stages that `BreakStateChanged` merges or skips. Use it
+when the difference matters to you, for example to tell an ignored break from
+an idle one. Otherwise prefer `BreakStateChanged`.
+
+| Stage | Meaning | Break state |
+| --- | --- | --- |
+| `none` | The break is not due. | `none` |
+| `snoozed` | The prelude was ignored; Workrave will remind the user again later. | `none` |
+| `delayed` | The break is due but held back for a moment. | not sent |
+| `prelude` | The prelude is shown. | `prelude` |
+| `taking` | The break window is shown. | `break` |
+
+Workrave sends `BreakStageChanged` in addition to `BreakStateChanged`, not
+instead of it, so clients of `BreakStateChanged` see no change.
 
 ## `org.workrave.ConfigInterface`
 

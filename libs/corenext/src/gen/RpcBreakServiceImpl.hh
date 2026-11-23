@@ -105,6 +105,10 @@ public:
                                  const ::workrave::breaks::BreakStateChangedRequest *request,
                                  ::grpc::ServerWriter<::workrave::breaks::BreakStateChangedEvent> *writer) override;
 
+  ::grpc::Status BreakStageChanged(::grpc::ServerContext *context,
+                                 const ::workrave::breaks::BreakStageChangedRequest *request,
+                                 ::grpc::ServerWriter<::workrave::breaks::BreakStageChangedEvent> *writer) override;
+
 
 private:
 

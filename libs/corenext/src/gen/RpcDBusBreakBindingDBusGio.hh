@@ -74,6 +74,8 @@ private:
 
   void emit_BreakStateChanged(std::string value);
 
+  void emit_BreakStageChanged(BreakStage value);
+
 
 
   ::workrave::rpc::dbus::GioServer &server_;

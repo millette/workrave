@@ -93,6 +93,39 @@ enum BreakEvent {
 
 
 
+// canonical_name: "break_stage"
+
+enum BreakStage {
+
+
+  // canonical_name: "none"
+
+  BREAK_STAGE_NONE = 0;
+
+
+  // canonical_name: "snoozed"
+
+  BREAK_STAGE_SNOOZED = 1;
+
+
+  // canonical_name: "prelude"
+
+  BREAK_STAGE_PRELUDE = 2;
+
+
+  // canonical_name: "taking"
+
+  BREAK_STAGE_TAKING = 3;
+
+
+  // canonical_name: "delayed"
+
+  BREAK_STAGE_DELAYED = 4;
+
+}
+
+
+
 
 
 message GetNameRequest {
@@ -335,5 +368,18 @@ message BreakStateChangedRequest {
 message BreakStateChangedEvent {
 
   string value = 1;
+
+}
+
+
+message BreakStageChangedRequest {
+
+  BreakId id = 1;
+
+}
+
+message BreakStageChangedEvent {
+
+  BreakStage value = 1;
 
 }

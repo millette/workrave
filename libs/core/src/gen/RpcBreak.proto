@@ -48,4 +48,6 @@ service BreakService {
 
   rpc BreakStateChanged(.workrave.breaks.BreakStateChangedRequest) returns (stream .workrave.breaks.BreakStateChangedEvent);
 
+  rpc BreakStageChanged(.workrave.breaks.BreakStageChangedRequest) returns (stream .workrave.breaks.BreakStageChangedEvent);
+
 }
