@@ -499,6 +499,10 @@ if ("${WITH_UI}" STREQUAL "Qt")
 
   find_package(QT NAMES Qt6 COMPONENTS Core REQUIRED)
   find_package(Qt${QT_VERSION_MAJOR} COMPONENTS Widgets Core Gui Svg LinguistTools Xml REQUIRED)
+  if (Qt${QT_VERSION_MAJOR}_VERSION VERSION_GREATER_EQUAL 6.9)
+    # Since Qt 6.9 the private Gui API (used by libs/utils) is a separate component.
+    find_package(Qt${QT_VERSION_MAJOR} COMPONENTS GuiPrivate REQUIRED)
+  endif()
   qt6_standard_project_setup()
   set(CMAKE_AUTORCC ON)
 

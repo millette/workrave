@@ -32,13 +32,11 @@
 #  endif
 #endif
 
-#if defined(HAVE_QT)
+#if defined(HAVE_QT) && defined(PLATFORM_OS_UNIX)
 #  include <QtGui>
 #  include <qapplication.h>
-
-#  if defined(PLATFORM_OS_UNIX)
-#    include <X11/Xlib.h>
-#  endif
+#  include <qpa/qplatformnativeinterface.h>
+#  include <X11/Xlib.h>
 #endif
 
 using namespace workrave::utils;
@@ -84,14 +82,17 @@ Platform::get_default_display_name()
         }
     }
 #  elif defined(HAVE_QT)
-  QPlatformNativeInterface *native = QGuiApplication::platformNativeInterface();
-  if (native != NULL)
+  const auto *x11app = qGuiApp->nativeInterface<QNativeInterface::QX11Application>();
+  if (x11app != nullptr)
     {
-      void *xdisplay = native->nativeResourceForScreen("display", QGuiApplication::primaryScreen());
-      char *name = XDisplayString(static_cast<Display *>(xdisplay));
-      if (name != NULL)
+      Display *dpy = x11app->display();
+      if (dpy != nullptr)
         {
-          ret = name;
+          char *name = XDisplayString(dpy);
+          if (name != nullptr)
+            {
+              ret = name;
+            }
         }
     }
 #  else
@@ -106,9 +107,19 @@ Platform::get_default_root_window()
 #  if defined(HAVE_GTK)
   return gdk_x11_get_default_root_xwindow();
 #  elif defined(HAVE_QT)
-  QDesktopWidget *desktop = QApplication::desktop();
-  QWindow *window = desktop->windowHandle();
-  return window->winId();
+  const auto *x11app = qGuiApp->nativeInterface<QNativeInterface::QX11Application>();
+  if (x11app == nullptr)
+    {
+      return 0;
+    }
+
+  Display *dpy = x11app->display();
+  if (dpy == nullptr)
+    {
+      return 0;
+    }
+
+  return XDefaultRootWindow(dpy);
 #  else
 #    error Platform unsupported
 #  endif
